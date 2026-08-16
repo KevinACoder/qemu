@@ -2448,6 +2448,11 @@ static void icc_reset(CPUARMState *env, const ARMCPRegInfo *ri)
     cs->icc_bpr[GICV3_G1NS] = icc_min_bpr_ns(cs);
     memset(cs->icc_apr, 0, sizeof(cs->icc_apr));
     memset(cs->icc_igrpen, 0, sizeof(cs->icc_igrpen));
+    if (cs->gic->igrpen_reset) {
+        cs->icc_igrpen[GICV3_G0] = 1;
+        cs->icc_igrpen[GICV3_G1] = 1;
+        cs->icc_igrpen[GICV3_G1NS] = 1;
+    }
     cs->icc_ctlr_el3 = ICC_CTLR_EL3_NDS | ICC_CTLR_EL3_A3V |
         (1 << ICC_CTLR_EL3_IDBITS_SHIFT) |
         ((cs->pribits - 1) << ICC_CTLR_EL3_PRIBITS_SHIFT);

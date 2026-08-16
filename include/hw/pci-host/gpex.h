@@ -57,6 +57,11 @@ struct GPEXHost {
 
     GPEXRootState gpex_root;
 
+    /* Root PCI bus name (default "pcie.0"); machines instantiating several
+     * GPEX hosts must give each a unique name so -device bus=... resolves.
+     */
+    char *bus_name;
+
     MemoryRegion io_ioport;
     MemoryRegion io_mmio;
     MemoryRegion io_ioport_window;

@@ -242,6 +242,11 @@ struct GICv3State {
     bool security_extn;
     bool force_8bit_prio;
     bool irq_reset_nonsecure;
+    /* Firmware-style GIC setup: start with ICC_IGRPEN0/1_EL1 enabled
+     * (physical boards often run ATF/OP-TEE which does this before the
+     * bare-metal payload starts; used by the rk3568_virt machine).
+     */
+    bool igrpen_reset;
     bool gicd_no_migration_shift_bug;
 
     int dev_fd; /* kvm device fd if backed by kvm vgic support */

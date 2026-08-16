@@ -148,7 +148,7 @@ static void gpex_host_realize(DeviceState *dev, Error **errp)
         s->irq[i].irq_num = -1;
     }
 
-    pci->bus = pci_register_root_bus(dev, "pcie.0", gpex_set_irq,
+    pci->bus = pci_register_root_bus(dev, s->bus_name, gpex_set_irq,
                                      gpex_swizzle_map_irq_fn,
                                      s, &s->io_mmio, &s->io_ioport, 0,
                                      s->num_irqs, TYPE_PCIE_BUS);
@@ -167,7 +167,18 @@ static void gpex_host_unrealize(DeviceState *dev)
 static const char *gpex_host_root_bus_path(PCIHostState *host_bridge,
                                           PCIBus *rootbus)
 {
-    return "0000:00";
+    GPEXHost *s = GPEX_HOST(host_bridge);
+
+    /*
+     * Keep the historical path for the default bus name (migration/format
+     * compatibility); machines instantiating several GPEX hosts give each a
+     * distinct bus-name, which must show up in the dev path so vmstate ids
+     * don't collide between hosts.
+     */
+    if (g_strcmp0(s->bus_name, "pcie.0") == 0) {
+        return "0000:00";
+    }
+    return s->bus_name;
 }
 
 static const Property gpex_host_properties[] = {
@@ -190,6 +201,7 @@ static const Property gpex_host_properties[] = {
     DEFINE_PROP_SIZE(PCI_HOST_ABOVE_4G_MMIO_SIZE, GPEXHost,
                      gpex_cfg.mmio64.size, 0),
     DEFINE_PROP_UINT8("num-irqs", GPEXHost, num_irqs, PCI_NUM_PINS),
+    DEFINE_PROP_STRING("bus-name", GPEXHost, bus_name),
 };
 
 static void gpex_host_class_init(ObjectClass *klass, const void *data)
@@ -212,6 +224,8 @@ static void gpex_host_initfn(Object *obj)
     object_initialize_child(obj, "gpex_root", root, TYPE_GPEX_ROOT_DEVICE);
     qdev_prop_set_int32(DEVICE(root), "addr", PCI_DEVFN(0, 0));
     qdev_prop_set_bit(DEVICE(root), "multifunction", false);
+    /* Default matches the historical hardcoded name */
+    s->bus_name = g_strdup("pcie.0");
 }
 
 static const TypeInfo gpex_host_info = {

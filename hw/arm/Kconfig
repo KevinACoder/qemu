@@ -691,3 +691,16 @@ config ARMSSE
     select UNIMP
     select SSE_COUNTER
     select SSE_TIMER
+
+config RK3568_VIRT
+    bool
+    default y
+    depends on ARM
+    depends on TCG || KVM || HVF
+    imply PCI_DEVICES
+    select ARM_GICV3
+    select SERIAL
+    select PCI_EXPRESS_GENERIC_BRIDGE
+    select PCIE_PORT
+    select UNIMP
+    select RK3568_PCIE_DWC
