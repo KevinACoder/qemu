@@ -45,6 +45,7 @@
 #include "hw/arm/machines-qom.h"
 #include "hw/char/serial-mm.h"
 #include "hw/core/boards.h"
+#include "hw/core/cpu.h"
 #include "hw/core/resettable.h"
 #include "hw/core/qdev-properties.h"
 #include "hw/intc/arm_gicv3.h"
@@ -165,7 +166,14 @@ static void rk3568_virt_firmware(void *opaque)
     int i;
 
     if (vms->gic) {
-        gics = ARM_GICV3(vms->gic);
+        /*
+         * ARM_GICV3() is the TCG type; under KVM the GIC is kvm-arm-gicv3
+         * (parent arm-gicv3-common), so cast through the common type. The
+         * ICC_IGRPEN pokes below are qemu-side state only (in-kernel vGIC
+         * CPUIF is handled by kvm_arm_gicv3_put; the guest driver also
+         * self-enables ICC_IGRPEN1 at EL1).
+         */
+        gics = ARM_GICV3_COMMON(vms->gic);
         for (i = 0; i < gics->num_cpu; i++) {
             gics->cpu[i].icc_igrpen[GICV3_G0] = 1;
             gics->cpu[i].icc_igrpen[GICV3_G1] = 1;
@@ -231,6 +239,21 @@ static void rk3568_virt_create_gic(RK3568VirtMachineState *vms)
     sysbus_mmio_map(gicbusdev, 0, RK3568_GICD_BASE);
     sysbus_mmio_map(gicbusdev, 1, RK3568_GICR_BASE);
 
+    /*
+     * The GIC realize is what registers the CPUIF cpregs whose resetfn
+     * (arm_gicv3_icc_reset) seeds the qemu-side ICC_SRE_EL1/IGRPEN state.
+     * This machine has no arm_load_kernel() (no -kernel path), and the
+     * generic-loader reset only calls cpu_reset() on the cpu-num=0 target,
+     * so the remaining vcpus never get a post-GIC CPUIF reset. Under KVM
+     * the GIC reset_hold then pushes ICC_SRE_EL1=0 into the in-kernel vGIC
+     * via kvm_arm_gicv3_put(), which the kernel rejects (set_gic_sre
+     * requires the SRE bit) and qemu aborts. Reset every vcpu once after
+     * the GIC realize -- the same semantics arm_load_kernel's do_cpu_reset
+     * registration provides.
+     */
+    for (i = 0; i < smp_cpus; i++) {
+        cpu_reset(qemu_get_cpu(i));
+    }
 
     /* ITS: arm-gicv3-its (TCG) / arm-gicv3-its-kvm (KVM in-kernel irqchip) */
     itsdev = qdev_new(its_class_name());
